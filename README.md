@@ -82,9 +82,12 @@ to hold for the website **and** the app, because both write to these tables:
 - only the payment function can mark a payment verified, and a customer cannot
   change the fare after booking;
 - the **12-hour minimum** rental and the **5-seater / 7-seater** late-return
-  rates.
+  rates;
+- only staff can record or change a car **inspection** — a customer's own
+  account cannot add, edit or delete one, from the website or the app.
 
-Safe to run again.
+Safe to run again. **Already ran it before?** Run it again to pick up the
+inspection rule.
 
 ### 5. Switch on Host your car
 Then run `supabase-host-your-car.sql` the same way. It creates what the
@@ -148,15 +151,18 @@ countdown timers, an under-review state, a rejection reason, a pay-now button
 for unpaid online bookings, and a live late charge on an overdue rental. Active rentals get a GPS telematics panel: map trace, speed
 gauge with over-speed alerting, fuel or state-of-charge, coolant temperature,
 tyre pressures, battery voltage, odometer and a rolling speed trace. One-click
-PDF rental agreements and GST tax invoices. Digital handover checklist with at
-least five photos (four sides and the dashboard) and odometer verification, for
-both pre-pickup and post-return.
+PDF rental agreements and GST tax invoices. The pickup and return inspections
+staff recorded, shown read-only — the customer can see them but not change them.
 24-hour free cancellation with a tiered refund calculator.
 
 ### 4. Admin dashboard & fleet operations
 A bookings desk: accept or reject (with the same reasons as Telegram), send the
-customer the confirmation and terms & conditions on WhatsApp, hand the car over,
-mark it **received** — which stops the late charge, with an option to waive it —
+customer the confirmation and terms & conditions on WhatsApp, record the
+**pickup and return inspections** (four sides; close-ups of the odometer, spare
+wheel, tool kit and jack, and the customer with the car's number plate; a
+walk-around video of 10–60 seconds recorded in the page; damage photos; odometer
+and fuel), hand the car over, mark it **received** — which stops the late
+charge, with an option to waive it —
 and edit any booking (car, dates, pickup points, customer, status, payment, with
 re-pricing and an edit log). Revenue and utilisation overview; peak-demand heatmap with Peak / High /
 Moderate / Low / Available tiers and per-vehicle occupancy timelines; daily slot

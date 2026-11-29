@@ -31,7 +31,8 @@ import { inr, fmtDateTime, fmtDuration, countdownParts, cx } from '../lib/format
 import { Button, Badge, Tabs, Empty, Stat, Modal, Row, Spinner } from '../components/ui';
 import CarArt from '../components/CarArt';
 import Telematics from '../components/Telematics';
-import HandoverChecklist from '../components/HandoverChecklist';
+import InspectionRecord from '../components/InspectionRecord';
+import { PHASE_LABEL } from '../lib/inspection';
 import KycPanel from '../components/KycPanel';
 import TicketsPanel from '../components/TicketsPanel';
 import { bookingWhatsappUrl } from '../lib/whatsapp';
@@ -358,28 +359,27 @@ function BookingCard({ booking, car, settings, onPatch, highlight }) {
 
             {tab === 'live' && <Telematics booking={booking} car={car} settings={settings} />}
 
+            {/* Inspections are recorded by DelhiDrive staff. The customer sees
+                them here, read-only — there is nothing to fill in or change. */}
             {tab === 'handover' && (
-              <div className="space-y-6">
-                <HandoverChecklist
-                  booking={booking}
-                  car={car}
-                  phase="pickup"
-                  onSave={(inspections) => onPatch({ inspections })}
-                />
-                <div className="border-t border-white/[0.07] pt-6">
-                  {booking.inspections?.pickup ? (
-                    <HandoverChecklist
-                      booking={booking}
-                      car={car}
-                      phase="return"
-                      onSave={(inspections) => onPatch({ inspections })}
-                    />
-                  ) : (
-                    <p className="rounded-xl border border-white/10 bg-ink-950/50 px-4 py-3 text-[12.5px] text-slate-500">
-                      The post-return inspection unlocks once the pre-pickup handover checklist is filed.
-                    </p>
-                  )}
-                </div>
+              <div className="space-y-6" data-testid="customer-inspections">
+                <p className="rounded-xl border border-white/10 bg-ink-950/50 px-4 py-3 text-[12.5px] leading-relaxed text-slate-400">
+                  Our team inspects the car with you at pickup and again at return — photos of every side, the
+                  odometer, the spare wheel and tool kit, you with the car&rsquo;s number plate, and a short
+                  walk-around video. The record appears here once it is filed.
+                </p>
+                {['pickup', 'return'].map((phase, i) => (
+                  <div key={phase} className={cx(i > 0 && 'border-t border-white/[0.07] pt-6')}>
+                    {booking.inspections?.[phase] ? (
+                      <InspectionRecord booking={booking} car={car} phase={phase} />
+                    ) : (
+                      <p className="text-[12.5px] text-slate-500">
+                        <span className="font-semibold text-slate-300">{PHASE_LABEL[phase]}:</span>{' '}
+                        {phase === 'pickup' ? 'recorded by our team at handover.' : 'recorded by our team when the car comes back.'}
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
 

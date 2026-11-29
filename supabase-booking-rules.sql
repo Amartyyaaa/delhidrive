@@ -25,6 +25,10 @@
 --   7. KYC submissions    — a customer can re-submit after a rejection (the
 --                          older guard froze them out), and the Telegram bot's
 --                          "KYC verified" on accept now actually sticks.
+--   8. Inspections        — only DelhiDrive staff record or change the pickup
+--                          and return inspection (photos, odometer, video). A
+--                          customer's own writes leave it exactly as it was,
+--                          from the website or the app.
 --
 -- Depends on public.is_admin() from supabase-setup.sql.
 -- =====================================================================
@@ -145,6 +149,11 @@ begin
     -- 4. Proof of payment is written by the payment function, never the customer.
     new.data := new.data - 'paymentVerified' - 'razorpay';
 
+    -- 8. A new booking has no inspection yet; staff record it at handover.
+    if new.data ? 'inspections' then
+      new.data := jsonb_set(new.data, '{inspections}', '{}'::jsonb);
+    end if;
+
     -- 2. No double booking. The lock makes two customers racing for the same
     --    car wait for each other, so the second one sees the first booking.
     car := new.data ->> 'carId';
@@ -180,6 +189,10 @@ begin
   new.data := public.dd_keep(new.data, old.data, 'paymentVerified');
   new.data := public.dd_keep(new.data, old.data, 'razorpay');
   new.data := public.dd_keep(new.data, old.data, 'quote');
+  -- 8. The inspection is staff's record of the car, not the customer's. Kept
+  --    as it was rather than refused, so a customer who cancels from a screen
+  --    showing an older copy of the booking still can.
+  new.data := public.dd_keep(new.data, old.data, 'inspections');
   return new;
 end;
 $$;

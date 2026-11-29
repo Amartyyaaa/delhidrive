@@ -459,8 +459,8 @@ function friendlyUpload(error) {
   const msg = error?.message || 'Upload failed.';
   if (/bucket not found/i.test(msg))
     return 'Uploads are not switched on yet. Run supabase-host-your-car.sql in the Supabase SQL Editor.';
-  if (/mime type/i.test(msg)) return 'Only JPG, PNG or PDF files can be uploaded.';
-  if (/maximum allowed size|too large/i.test(msg)) return 'That file is too large — the limit is 10 MB.';
+  if (/mime type/i.test(msg)) return 'That kind of file cannot be uploaded here.';
+  if (/maximum allowed size|too large/i.test(msg)) return 'That file is too large to upload.';
   if (/row-level security|unauthorized|jwt/i.test(msg)) return 'Your session expired — please sign in again.';
   // What each browser says when the connection dropped mid-upload.
   if (/failed to fetch|load failed|networkerror|network request failed/i.test(msg))
@@ -489,6 +489,38 @@ export async function uploadPrivateFile(path, file) {
     .upload(key, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
   if (error) throw new Error(friendlyUpload(error));
   return `${bucket}:${key}`;
+}
+
+/**
+ * Upload an inspection photo or the walk-around video to private storage and
+ * return a long-lived link to it.
+ *
+ * The record stores the link, not a reference: staff take the photos, but the
+ * customer must be able to see them on their booking, and a customer cannot
+ * open files in a staff member's folder themselves. A failed upload is
+ * reported — a video is never squeezed into the booking row instead.
+ *
+ * Without Supabase a photo is inlined, and a video is kept only until reload.
+ */
+const INSPECTION_LINK_SECONDS = 60 * 60 * 24 * 365;
+
+export async function uploadInspectionMedia(path, file) {
+  if (!supabaseReady) {
+    return String(file.type || '').startsWith('video/') ? URL.createObjectURL(file) : await inlineImage(file);
+  }
+  const [prefix, ...rest] = String(path).split('/');
+  const bucket = BUCKETS[prefix];
+  const key = rest.join('/');
+  if (!bucket || !key) throw new Error('That upload has nowhere to go.');
+
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(key, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
+  if (error) throw new Error(friendlyUpload(error));
+
+  const { data, error: signErr } = await supabase.storage.from(bucket).createSignedUrl(key, INSPECTION_LINK_SECONDS);
+  if (signErr) throw new Error(friendlyUpload(signErr));
+  return data.signedUrl;
 }
 
 const LINK_SECONDS = 60 * 60;
