@@ -6,6 +6,7 @@ import autoTable from 'jspdf-autotable';
 import { LOCATIONS, locationLabel } from './pricing';
 import { fmtDateTime, fmtDate } from './format';
 import { AGREEMENT_TERMS } from './terms';
+import { inspectionMedia } from './inspection';
 
 const NAVY = [10, 10, 10]; // near-black
 const INDIGO = [18, 138, 75]; // DelhiDrive green
@@ -380,6 +381,8 @@ export function gstInvoicePdf(booking, car, user) {
 export function handoverReportPdf(booking, car, phase) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const insp = booking.inspections?.[phase];
+  const media = inspectionMedia(insp);
+  const shots = media.filter((m) => m.kind === 'photo');
   const label = phase === 'pickup' ? 'PRE-PICKUP HANDOVER' : 'POST-RETURN INSPECTION';
   let y = header(doc, `${label} REPORT`, `Booking ${booking.ref} · ${car?.name || booking.carName}`, 'INSPECTION');
 
@@ -398,12 +401,22 @@ export function handoverReportPdf(booking, car, phase) {
       ['Phase', phase === 'pickup' ? 'Pre-pickup' : 'Post-return'],
       ['Recorded at', insp?.at ? fmtDateTime(insp.at) : '—'],
       ['Inspected by', insp?.by || booking.customerName || '—'],
-      [
-        'Photos attached',
-        String(Object.values(insp?.sides || {}).filter(Boolean).length + (insp?.photos?.length || 0)),
-      ],
+      ['Photos on record', String(shots.length)],
+      ['Walk-around video', insp?.video?.url ? `Recorded${insp.video.seconds ? ` (${insp.video.seconds}s)` : ''}` : '—'],
     ]
   );
+
+  autoTable(doc, {
+    startY: y + 4,
+    theme: 'grid',
+    head: [['Photo', 'Group']],
+    body: shots.length ? shots.map((m) => [m.label, m.group]) : [['No photos on record', '—']],
+    styles: { fontSize: 8.4, cellPadding: 2.2, textColor: NAVY, lineColor: LIGHT },
+    headStyles: { fillColor: INDIGO, textColor: 255 },
+    columnStyles: { 1: { cellWidth: 34, halign: 'center' } },
+    margin: { left: 14, right: 14 },
+  });
+  y = doc.lastAutoTable.finalY + 2;
 
   autoTable(doc, {
     startY: y + 4,

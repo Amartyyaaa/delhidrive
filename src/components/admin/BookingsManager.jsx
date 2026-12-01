@@ -24,7 +24,7 @@ import {
   Copy,
   Phone,
   MapPin,
-  Images,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { useAuth } from '../../lib/auth';
@@ -34,11 +34,13 @@ import { STATUS, PHASE_META, REJECTION_REASONS, bookingPhase, isPaid } from '../
 import { acceptanceMessage } from '../../lib/terms';
 import { customerWhatsappUrl, rejectionMessage } from '../../lib/whatsapp';
 import { rentalAgreementPdf, gstInvoicePdf } from '../../lib/pdf';
-import { REQUIRED_PHOTOS } from '../../lib/verification';
+import { PHASE_LABEL } from '../../lib/inspection';
 import { inr, fmtDateTime, fmtDuration, cx } from '../../lib/format';
 import { Button, Badge, Modal, Input, Textarea, Empty, Tabs } from '../ui';
 import EditBookingModal from './EditBookingModal';
 import ReceiveCarModal from './ReceiveCarModal';
+import HandoverChecklist from '../HandoverChecklist';
+import InspectionRecord from '../InspectionRecord';
 
 const FILTERS = [
   { id: 'action', label: 'Needs action', icon: AlertTriangle, phases: ['review', 'overdue'] },
@@ -67,7 +69,8 @@ export default function BookingsManager() {
   const [reason, setReason] = useState(REJECTION_REASONS[0]);
   const [otherReason, setOtherReason] = useState('');
   const [sharing, setSharing] = useState(null);
-  const [photos, setPhotos] = useState(null);
+  const [inspecting, setInspecting] = useState(null); // { id, phase, edit }
+  const [handoverAsk, setHandoverAsk] = useState(null); // booking with no pickup inspection yet
   const [now, setNow] = useState(Date.now());
 
   // Overdue bookings and their running late charge move with the clock.
@@ -175,17 +178,36 @@ export default function BookingsManager() {
     }
   };
 
-  const handOver = async (b) => {
+  const handOver = async (b, { withoutInspection = false } = {}) => {
     if (b.kycStatus !== 'Verified') {
       toast('Verify the renter’s KYC before handing the car over.', { type: 'warning' });
       return;
     }
+    // The inspection is what any damage or km dispute is settled against.
+    if (!b.inspections?.pickup && !withoutInspection) {
+      setHandoverAsk(b);
+      return;
+    }
+    setHandoverAsk(null);
     try {
       await patchBooking(b.id, { status: STATUS.handedOver, handoverAt: Date.now(), handedOverBy: who });
       push('Car handed over · ' + b.ref, `${b.carName} released to ${b.customerName}.`, { type: 'success' });
     } catch (err) {
       toast(err.message || 'Could not record the handover.', { type: 'error' });
     }
+  };
+
+  const saveInspection = async (b, phase, inspections) => {
+    await patchBooking(b.id, { inspections });
+    const rec = inspections[phase];
+    push(
+      `${PHASE_LABEL[phase]} filed · ${b.ref}`,
+      `${b.carName} · odometer ${Number(rec.odometer).toLocaleString('en-IN')} km · ${
+        (rec.checklist || []).filter((c) => !c.ok).length || 'no'
+      } issue(s). The customer can see it on their booking.`,
+      { type: 'success', tag: `insp-${b.ref}-${phase}` }
+    );
+    setInspecting({ id: b.id, phase, edit: false });
   };
 
   const shareTerms = async (b) => {
@@ -242,8 +264,10 @@ export default function BookingsManager() {
     const car = carOf(b);
     const meta = PHASE_META[b.phase];
     const penalty = latePenaltyFor(b, { car, settings, at: now });
-    const shots = [b.inspections?.pickup, b.inspections?.return].filter(Boolean);
     const open = !['completed', 'cancelled', 'rejected'].includes(b.phase);
+    const out = b.status === STATUS.handedOver || ['active', 'overdue', 'completed'].includes(b.phase);
+    const canPickup = Boolean(b.inspections?.pickup) || ['upcoming', 'active'].includes(b.phase);
+    const canReturn = Boolean(b.inspections?.return) || (out && b.phase !== 'cancelled' && b.phase !== 'rejected');
 
     return (
       <div
@@ -376,10 +400,20 @@ export default function BookingsManager() {
           <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setEditing(b)}>
             Edit
           </Button>
-          {shots.length > 0 && (
-            <Button size="sm" variant="ghost" icon={Images} onClick={() => setPhotos(b)}>
-              Photos
-            </Button>
+          {['pickup', 'return'].map((phase) =>
+            (phase === 'pickup' ? canPickup : canReturn) ? (
+              <Button
+                key={phase}
+                size="sm"
+                variant={b.inspections?.[phase] ? 'ghost' : 'secondary'}
+                icon={b.inspections?.[phase] ? CheckCheck : ClipboardCheck}
+                className={cx(b.inspections?.[phase] && 'text-emerald-300')}
+                onClick={() => setInspecting({ id: b.id, phase, edit: !b.inspections?.[phase] })}
+                data-testid={`inspect-${phase}-${b.ref}`}
+              >
+                {phase === 'pickup' ? 'Pickup inspection' : 'Return inspection'}
+              </Button>
+            ) : null
           )}
           <Button size="sm" variant="ghost" icon={FileText} onClick={() => rentalAgreementPdf(b, car, null)}>
             Agreement
@@ -396,7 +430,8 @@ export default function BookingsManager() {
   };
 
   const sharingLive = live(sharing);
-  const photosLive = live(photos);
+  const inspectingLive = inspecting ? live({ id: inspecting.id }) : null;
+  const askLive = live(handoverAsk);
 
   return (
     <div className="space-y-4">
@@ -539,51 +574,82 @@ export default function BookingsManager() {
       </Modal>
 
       <Modal
-        open={Boolean(photosLive)}
-        onClose={() => setPhotos(null)}
+        open={Boolean(inspectingLive)}
+        onClose={() => setInspecting(null)}
         size="xl"
-        title="Inspection photos"
-        subtitle={photosLive ? `${photosLive.ref} · ${photosLive.carName}` : ''}
+        title={inspecting ? PHASE_LABEL[inspecting.phase] : ''}
+        subtitle={inspectingLive ? `${inspectingLive.ref} · ${inspectingLive.carName} · ${inspectingLive.customerName}` : ''}
       >
-        {photosLive &&
-          ['pickup', 'return'].map((phase) => {
-            const insp = photosLive.inspections?.[phase];
-            if (!insp) return null;
-            const extra = insp.photos || [];
-            return (
-              <div key={phase} className="mb-5">
-                <p className="label">
-                  {phase === 'pickup' ? 'At pickup' : 'At return'} · {fmtDateTime(insp.at)} · odometer{' '}
-                  {Number(insp.odometer || 0).toLocaleString('en-IN')} km · fuel {insp.fuelLevel}%
-                </p>
-                <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                  {REQUIRED_PHOTOS.map((shot) => (
-                    <a
-                      key={shot.id}
-                      href={insp.sides?.[shot.id] || undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="panel-tight block overflow-hidden"
+        {inspectingLive &&
+          (inspecting.edit || !inspectingLive.inspections?.[inspecting.phase] ? (
+            <HandoverChecklist
+              key={`${inspectingLive.id}-${inspecting.phase}`}
+              booking={inspectingLive}
+              car={carOf(inspectingLive)}
+              phase={inspecting.phase}
+              onSave={(inspections) => saveInspection(inspectingLive, inspecting.phase, inspections)}
+              onCancel={() =>
+                inspectingLive.inspections?.[inspecting.phase] ? setInspecting({ ...inspecting, edit: false }) : setInspecting(null)
+              }
+            />
+          ) : (
+            <div className="space-y-5">
+              <InspectionRecord
+                booking={inspectingLive}
+                car={carOf(inspectingLive)}
+                phase={inspecting.phase}
+                onEdit={() => setInspecting({ ...inspecting, edit: true })}
+              />
+              {inspecting.phase === 'pickup' &&
+                inspectingLive.status !== STATUS.handedOver &&
+                ['upcoming', 'active'].includes(bookingPhase(inspectingLive, now)) && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
+                    <p className="text-[12.5px] text-slate-400">Inspection filed. Hand the keys over when ready.</p>
+                    <Button
+                      icon={KeyRound}
+                      onClick={() => {
+                        setInspecting(null);
+                        handOver(inspectingLive);
+                      }}
                     >
-                      {insp.sides?.[shot.id] ? (
-                        <img src={insp.sides[shot.id]} alt={shot.label} className="h-24 w-full object-cover" />
-                      ) : (
-                        <span className="grid h-24 place-items-center text-[11px] text-slate-600">Not taken</span>
-                      )}
-                      <span className="block px-2 py-1 text-[11px] text-slate-400">{shot.label}</span>
-                    </a>
-                  ))}
-                  {extra.map((src, i) => (
-                    <a key={src + i} href={src} target="_blank" rel="noopener noreferrer" className="panel-tight block overflow-hidden">
-                      <img src={src} alt={`Extra ${i + 1}`} className="h-24 w-full object-cover" />
-                      <span className="block px-2 py-1 text-[11px] text-slate-400">Extra {i + 1}</span>
-                    </a>
-                  ))}
-                </div>
-                {insp.notes && <p className="mt-2 text-[12px] text-slate-400">Notes: {insp.notes}</p>}
-              </div>
-            );
-          })}
+                      Hand over now
+                    </Button>
+                  </div>
+                )}
+            </div>
+          ))}
+      </Modal>
+
+      <Modal
+        open={Boolean(askLive)}
+        onClose={() => setHandoverAsk(null)}
+        size="sm"
+        title="Inspect the car first?"
+        subtitle={askLive ? `${askLive.ref} · ${askLive.carName}` : ''}
+        footer={
+          askLive && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => handOver(askLive, { withoutInspection: true })}>
+                Hand over without it
+              </Button>
+              <Button
+                icon={ClipboardCheck}
+                onClick={() => {
+                  setHandoverAsk(null);
+                  setInspecting({ id: askLive.id, phase: 'pickup', edit: true });
+                }}
+                data-testid="handover-inspect-first"
+              >
+                Inspect now
+              </Button>
+            </div>
+          )
+        }
+      >
+        <p className="text-[13px] leading-relaxed text-slate-400">
+          No pre-pickup inspection is on file. Without one there is no record of the car&rsquo;s condition, odometer
+          or fuel at handover to settle a damage or km dispute against.
+        </p>
       </Modal>
     </div>
   );

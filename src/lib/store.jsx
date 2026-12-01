@@ -31,6 +31,7 @@ export function StoreProvider({ children }) {
   const [kycDocs, setKycDocs] = useState([]);
   const [settings, setSettings] = useState(() => normaliseSettings());
   const [subscriptions, setSubscriptions] = useState([]);
+  const [hostApplications, setHostApplications] = useState([]);
   const [remoteSlots, setRemoteSlots] = useState(null);
   const [ready, setReady] = useState(false);
   const seeded = useRef({ fleet: false, coupons: false });
@@ -61,13 +62,24 @@ export function StoreProvider({ children }) {
           Promise.all(COUPONS_SEED.map((c) => setItem(COL.coupons, c.id, c))).catch(() => {});
         }
       }),
-      watchCollection(COL.bookings, setBookings),
-      watchCollection(COL.tickets, setTickets),
-      watchCollection(COL.kyc, setKycDocs),
       watchDoc(COL.settings, SETTINGS_DOC, (d) => setSettings(normaliseSettings(d))),
     ];
     return () => unsubs.forEach((u) => typeof u === 'function' && u());
   }, []);
+
+  // Bookings, tickets and KYC are different for each person, so they are read
+  // again whenever someone signs in or out. Read once at page load only, a
+  // returning customer's bookings and KYC stayed empty after signing in until
+  // they refreshed the page — and the last person's stayed in memory after
+  // they signed out.
+  useEffect(() => {
+    const unsubs = [
+      watchCollection(COL.bookings, setBookings),
+      watchCollection(COL.tickets, setTickets),
+      watchCollection(COL.kyc, setKycDocs),
+    ];
+    return () => unsubs.forEach((u) => typeof u === 'function' && u());
+  }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Customer subscriptions are an operations concern; only the console reads them.
   useEffect(() => {
@@ -77,6 +89,16 @@ export function StoreProvider({ children }) {
     }
     return watchCollection(COL.subscriptions, setSubscriptions);
   }, [isAdmin]);
+
+  // Host Your Car applications. A vendor gets their own, an admin gets all of
+  // them — the database decides which — so this follows whoever is signed in.
+  useEffect(() => {
+    if (!user) {
+      setHostApplications([]);
+      return undefined;
+    }
+    return watchCollection(COL.hostApplications, setHostApplications);
+  }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------------- availability ---------------- */
   // Other customers' bookings are invisible here, so their busy windows are
@@ -112,6 +134,10 @@ export function StoreProvider({ children }) {
     [kycDocs, user]
   );
   const activeCoupons = useMemo(() => coupons.filter((c) => c.active !== false), [coupons]);
+  const myHostApplications = useMemo(
+    () => (user ? hostApplications.filter((a) => a.userId === user.uid) : []),
+    [hostApplications, user]
+  );
 
   /* ---------------- actions ---------------- */
   const createBooking = useCallback((data) => addItem(COL.bookings, data), []);
@@ -139,6 +165,9 @@ export function StoreProvider({ children }) {
 
   const patchSubscription = useCallback((id, patch) => updateItem(COL.subscriptions, id, patch), []);
 
+  const createHostApplication = useCallback((data) => addItem(COL.hostApplications, data), []);
+  const patchHostApplication = useCallback((id, patch) => updateItem(COL.hostApplications, id, patch), []);
+
   const value = useMemo(
     () => ({
       ready,
@@ -154,6 +183,8 @@ export function StoreProvider({ children }) {
       myKyc,
       settings,
       subscriptions,
+      hostApplications,
+      myHostApplications,
       busySlots,
       refreshBusySlots,
       createBooking,
@@ -168,6 +199,8 @@ export function StoreProvider({ children }) {
       patchKyc,
       saveSettings,
       patchSubscription,
+      createHostApplication,
+      patchHostApplication,
     }),
     [
       ready,
@@ -183,6 +216,8 @@ export function StoreProvider({ children }) {
       myKyc,
       settings,
       subscriptions,
+      hostApplications,
+      myHostApplications,
       busySlots,
       refreshBusySlots,
       createBooking,
@@ -197,6 +232,8 @@ export function StoreProvider({ children }) {
       patchKyc,
       saveSettings,
       patchSubscription,
+      createHostApplication,
+      patchHostApplication,
     ]
   );
 

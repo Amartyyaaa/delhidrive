@@ -14,7 +14,6 @@ import {
   latePenaltyRate,
   normaliseSettings,
 } from './pricing';
-import { MIN_INSPECTION_PHOTOS } from './verification';
 import { inr, fmtDateTime } from './format';
 
 export const TERMS_URL = `${SITE_URL}/terms.html`;
@@ -26,7 +25,7 @@ export const AGREEMENT_TERMS = [
   'The vehicle shall be driven only by the Lessee and any additional driver expressly recorded on this agreement and covered under the insurance policy.',
   'Driving under the influence of alcohol or any intoxicating substance voids all insurance cover and makes the Lessee liable for the full assessed value of loss.',
   'The vehicle shall not be used for racing, motor sport, driving instruction, subletting, transport of contraband, or for carrying passengers or goods for hire or reward.',
-  `Photographs of the vehicle — front, both sides, rear and the dashboard, at least ${MIN_INSPECTION_PHOTOS} in all — are recorded at handover and again at return. Damage not visible in the handover photographs is chargeable to the Lessee.`,
+  'At handover and again at return, DelhiDrive staff record the vehicle’s condition: photographs of all four sides, the odometer, the spare wheel, the tool kit and jack, and the Lessee beside the vehicle with its number plate visible, together with a walk-around video. The Lessee may view this record but not alter it. Damage not visible in the handover record is chargeable to the Lessee.',
   `The rental ends only when DelhiDrive staff record the vehicle as received. Return after the scheduled time is charged at the late-return rate stated above, which depends on the vehicle's seating (5-seater or 7-seater), in full-hour blocks after a ${LATE_GRACE_MINUTES}-minute grace period, until the vehicle is received.`,
   'Traffic challans, toll charges and parking penalties incurred during the rental period are recoverable from the Lessee, including a Rs. 250 administrative fee per notice.',
   'Fuel or state of charge is to be returned at the level recorded on the digital handover checklist. Any shortfall is billed at prevailing retail rates plus a Rs. 300 service charge.',
@@ -48,7 +47,7 @@ export function keyTerms(booking, car, settings) {
     `Minimum rental is ${MIN_RENTAL_HOURS} hours.`,
     `Late return costs ${inr(rate)}/hour for this ${seats}, after a ${LATE_GRACE_MINUTES}-minute grace period, in full hours.`,
     'The rental — and any late charge — ends only when our team receives the car back.',
-    `At pickup and return we photograph the car (all four sides and the dashboard, at least ${MIN_INSPECTION_PHOTOS} photos). Damage not in the pickup photos is charged.`,
+    'At pickup and return our team photographs the car — all four sides, the odometer, the spare wheel and tool kit, and you with the number plate — and records a short walk-around video. Damage not in the pickup record is charged.',
     'Return the fuel at the level you received it; any shortfall is billed plus ₹300.',
     'Challans, tolls and parking fines during your trip are yours, plus ₹250 per notice.',
     'No drink-driving, racing, sub-letting or carrying paying passengers — any of these voids the insurance.',

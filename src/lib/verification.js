@@ -7,9 +7,8 @@
 //   2. at least one social profile, which gives operations a real, traceable
 //      identity to check against the name on the licence
 //
-// And one thing before the keys change hands: at least five photographs of the
-// car — all four sides plus the dashboard — so any damage, fuel or odometer
-// dispute afterwards has a timestamped baseline.
+// The inspection of the car itself is recorded by staff at handover and return
+// — see src/lib/inspection.js.
 
 /* ------------------------------------------------------------------ */
 /* Social profiles                                                     */
@@ -133,65 +132,6 @@ export function validateSocials(input = {}) {
     count,
     errors,
   };
-}
-
-/* ------------------------------------------------------------------ */
-/* Vehicle condition capture                                           */
-/* ------------------------------------------------------------------ */
-
-/**
- * The photos every inspection must have, in the order the renter walks round
- * the car and then climbs in. Each carries the framing instruction shown next
- * to it so the photos are usable as evidence rather than blurry close-ups.
- */
-export const REQUIRED_PHOTOS = [
-  {
-    id: 'front',
-    label: 'Front',
-    short: 'Front',
-    hint: 'Stand about 2 metres back. Bumper, both headlights and the number plate in frame.',
-    icon: 'CarFront',
-  },
-  {
-    id: 'right',
-    label: 'Right side (driver)',
-    short: 'Right',
-    hint: 'Full side profile — both doors, both wheels and the mirror.',
-    icon: 'ArrowRight',
-  },
-  {
-    id: 'rear',
-    label: 'Rear',
-    short: 'Rear',
-    hint: 'Boot, tail lights and the rear number plate.',
-    icon: 'Car',
-  },
-  {
-    id: 'left',
-    label: 'Left side (passenger)',
-    short: 'Left',
-    hint: 'Full side profile from the kerb side, both wheels visible.',
-    icon: 'ArrowLeft',
-  },
-  {
-    id: 'dashboard',
-    label: 'Dashboard',
-    short: 'Dashboard',
-    hint: 'Ignition on — odometer and fuel gauge readable in the same shot.',
-    icon: 'Gauge',
-  },
-];
-
-/** Fewest photos an inspection can be filed with. */
-export const MIN_INSPECTION_PHOTOS = REQUIRED_PHOTOS.length;
-
-/** Which required photos are still missing from an inspection record. */
-export function missingPhotos(shots = {}) {
-  return REQUIRED_PHOTOS.filter((s) => !shots[s.id]);
-}
-
-export function photosComplete(shots = {}) {
-  return missingPhotos(shots).length === 0;
 }
 
 /* ------------------------------------------------------------------ */
