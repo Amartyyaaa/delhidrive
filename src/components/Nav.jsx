@@ -11,14 +11,11 @@ import {
   Bell,
   BellRing,
   UserRound,
-  Database,
-  HardDrive,
   Repeat,
   KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useNotify } from '../lib/notify';
-import { supabaseReady } from '../lib/supabase';
 import { cx, initials } from '../lib/format';
 import { Button, Badge } from './ui';
 import { LogoMark } from './Logo';
@@ -74,14 +71,6 @@ export default function Nav() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <Badge
-            tone={supabaseReady ? 'success' : 'neutral'}
-            icon={supabaseReady ? Database : HardDrive}
-            className="hidden lg:inline-flex"
-          >
-            {supabaseReady ? 'Supabase live' : 'Local store'}
-          </Badge>
-
           <button
             onClick={requestPush}
             title={
