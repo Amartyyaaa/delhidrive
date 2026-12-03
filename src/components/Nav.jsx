@@ -56,7 +56,7 @@ export default function Nav() {
               <span className="text-white">DRIVE</span>
             </span>
             <span className="block text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">
-              Move Ahead To Destiny
+              Move To Your Destiny
             </span>
           </span>
         </Link>
