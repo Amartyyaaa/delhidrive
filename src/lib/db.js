@@ -108,6 +108,24 @@ function newId() {
   return 'loc_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
+/**
+ * Tables whose id is text with no database default (supabase-setup.sql), so a
+ * new row has to be given its id here, in the style of the seed rows:
+ * "dd-hyundai-creta", "cp-welcome10". The suffix keeps a second car of the
+ * same model apart.
+ */
+const TEXT_ID_PREFIX = { [COL.fleet]: 'dd-', [COL.coupons]: 'cp-' };
+
+function textId(table, data) {
+  const slug = String(data?.name || data?.code || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  const suffix = Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 4);
+  return `${TEXT_ID_PREFIX[table]}${slug ? `${slug}-` : ''}${suffix}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
@@ -193,14 +211,17 @@ export function watchDoc(name, id, cb) {
 
 /** Create a row. Returns the new id. */
 export async function addItem(name, data) {
+  // Other tables get their id from the database (a uuid default).
+  const givenId = TEXT_ID_PREFIX[name] ? textId(name, data) : undefined;
+
   if (!supabaseReady) {
     const list = lsRead(name) || [];
-    const id = newId();
+    const id = givenId || newId();
     lsWrite(name, [{ id, ...data, createdAt: Date.now() }, ...list]);
     return id;
   }
 
-  const row = docToRow(name, undefined, data);
+  const row = docToRow(name, givenId, data);
   const { data: inserted, error } = await supabase.from(name).insert(row).select('id').single();
   if (error) throw new Error(friendly(error, name));
   return inserted.id;
