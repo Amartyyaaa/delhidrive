@@ -109,10 +109,12 @@ To enable Google sign-in, turn on the **Google** provider on the same screen
 and follow its instructions.
 
 ### 7. Restart and check
-Restart the dev server. The badge in the header should read **Supabase live**
-instead of *Local store*, and **Table Editor → fleet** should show 14 rows.
+Restart the dev server. In Supabase, **Table Editor → fleet** should show 14
+rows.
 
 Sign up with your admin email, and the **Admin** link appears in the nav.
+**Admin → Settings** then reads **Saving to Supabase** instead of *Saving to
+local store*.
 
 ### Optional: Telegram alerts and online payments
 - **Telegram** — booking, KYC, payment and host application alerts,
